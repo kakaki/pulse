@@ -5,9 +5,18 @@ import SwiftUI
 struct RemoteMacsDetail: View {
     private let remote = RemoteMacs.shared
     @AppStorage(RemoteMacs.shareKey) private var share = false
+    @AppStorage(RemoteMacs.hideInactiveKey) private var hideInactive = true
     @State private var expanded: Set<String> = []
+    /// Hidden computers shown for now, until the panel closes.
+    @State private var showsHidden = false
+
+    /// A silent computer with a file transfer under way stays: its card holds the progress and Cancel.
+    private func isHideable(_ peer: RemoteMacs.Peer) -> Bool {
+        hideInactive && peer.isStale && !ShareCenter.shared.transfers.contains { $0.peerID == peer.id }
+    }
 
     var body: some View {
+        let hidden = remote.peers.filter(isHideable).count
         VStack(spacing: 10) {
             if remote.peers.isEmpty {
                 Card {
@@ -35,12 +44,33 @@ struct RemoteMacsDetail: View {
                     .padding(.vertical, 6)
                 }
             }
-            ForEach(remote.peers) { peer in
+            if hidden > 0 && hidden == remote.peers.count && !showsHidden {
+                Card {
+                    Text("Żaden inny komputer nie jest teraz aktywny.")
+                        .font(.system(size: 12, weight: .medium))
+                        .frame(maxWidth: .infinity)
+                        .padding(.vertical, 6)
+                }
+            }
+            ForEach(remote.peers.filter { showsHidden || !isHideable($0) }) { peer in
                 RemoteMacCard(peer: peer, expanded: expanded.contains(peer.id)) {
                     withAnimation(.snappy(duration: 0.25)) {
                         if expanded.contains(peer.id) { expanded.remove(peer.id) } else { expanded.insert(peer.id) }
                     }
                 }
+            }
+            if hidden > 0 {
+                HStack(spacing: 6) {
+                    Image(systemName: "moon.zzz").foregroundStyle(.secondary)
+                    Text("Nieaktywne komputery: \(hidden)").foregroundStyle(.secondary)
+                    Spacer()
+                    Button(showsHidden ? "Ukryj" : "Pokaż") {
+                        withAnimation(.snappy(duration: 0.25)) { showsHidden.toggle() }
+                    }
+                    .controlSize(.small)
+                }
+                .font(.system(size: 11))
+                .padding(.horizontal, 4)
             }
             HStack(spacing: 6) {
                 Image(systemName: share ? "dot.radiowaves.left.and.right" : "eye.slash")
@@ -324,6 +354,19 @@ struct RemoteValuePickers: View {
         }
         .onChange(of: target) { _, id in
             targetName = remote.peers.first { $0.id == id }?.report.name ?? ""
+        }
+    }
+}
+
+struct RemoteListSection: View {
+    @AppStorage(RemoteMacs.hideInactiveKey) private var hideInactive = true
+
+    var body: some View {
+        Section("Lista komputerów") {
+            Toggle(isOn: $hideInactive) {
+                Text("Ukrywaj nieaktywne komputery")
+                Text("Na liście zostają tylko komputery, które teraz odpowiadają. Pozostałe pokażesz przyciskiem na dole panelu. Aktywne są zawsze na górze, a nieaktywne w kolejności od ostatnio widzianego.")
+            }
         }
     }
 }

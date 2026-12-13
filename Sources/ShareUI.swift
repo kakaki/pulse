@@ -304,7 +304,7 @@ struct ShareSettingsSection: View {
                         AXIsProcessTrustedWithOptions([kAXTrustedCheckOptionPrompt.takeUnretainedValue() as String: true] as CFDictionary)
                     }
                 }
-                ForEach(share.paired) { peer in
+                ForEach(share.pairedByActivity) { peer in
                     HStack {
                         Image(systemName: peer.platform == "windows" ? "pc" : "desktopcomputer")
                             .foregroundStyle(share.isOnline(peer.id) ? Color.green : Color.secondary)

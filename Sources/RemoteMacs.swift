@@ -103,7 +103,22 @@ final class RemoteMacs {
     /// When each peer last answered; not observed, so polling alone never invalidates the views.
     @ObservationIgnored private var lastSeen: [String: Date] = [:]
 
+    /// Answering computers first (by name), then the silent ones, the most recently seen first.
     private(set) var peers: [Peer] = []
+    /// The panel leaves out computers that don't answer (the user can still show them there).
+    static let hideInactiveKey = "remote.hideInactive"
+
+    private func sortPeers() {
+        peers.sort { a, b in
+            if a.isStale != b.isStale { return !a.isStale }
+            if a.isStale {
+                let (x, y) = (lastSeen[a.id] ?? .distantPast, lastSeen[b.id] ?? .distantPast)
+                if x != y { return x > y }
+            }
+            let order = a.report.name.localizedStandardCompare(b.report.name)
+            return order == .orderedSame ? a.id < b.id : order == .orderedAscending
+        }
+    }
     private(set) var listenerError: String?
     /// Whether the browser has found the service at all (false until the first result or on failure).
     private(set) var browserError: String?
@@ -281,9 +296,12 @@ final class RemoteMacs {
         if browse && browser == nil { startBrowser() }
         if !browse && browser != nil { stopBrowser() }
         let now = Date()
+        var silenced = false
         for i in peers.indices where !peers[i].isStale && now.timeIntervalSince(lastSeen[peers[i].id] ?? .distantPast) > 20 {
             peers[i].isStale = true
+            silenced = true
         }
+        if silenced { sortPeers() }
         watchSilence(browsing: browse, now: now)
         if browse {
             // Other Macs refresh every 2–5 s themselves; asking more often only redraws the same numbers.
@@ -487,10 +505,12 @@ final class RemoteMacs {
         history.add(key: Self.historyKey(report.id, "temp"), report.temp)
         if let i = peers.firstIndex(where: { $0.id == key }) {
             // Same answer as last time (the other Mac hasn't refreshed yet): nothing to redraw.
-            if peers[i].report != report || peers[i].isStale { peers[i] = peer }
+            let moves = peers[i].isStale || peers[i].report.name != report.name
+            if moves || peers[i].report != report { peers[i] = peer }
+            if moves { sortPeers() }
         } else {
             peers.append(peer)
-            peers.sort { $0.report.name.localizedStandardCompare($1.report.name) == .orderedAscending }
+            sortPeers()
         }
     }
 

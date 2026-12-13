@@ -1,9 +1,7 @@
 {
   "sourceLanguage" : "pl",
   "strings" : {
-    "" : {
-
-    },
+    "" : {},
     " (hotspot i sieci komórkowe)" : {
       "localizations" : {
         "de" : {
@@ -36,9 +34,7 @@
         }
       }
     },
-    "%" : {
-
-    },
+    "%" : {},
     "%@ (%@). Pliki trafią do folderu Pobrane." : {
       "localizations" : {
         "de" : {
@@ -455,9 +451,7 @@
         }
       }
     },
-    "0" : {
-
-    },
+    "0" : {},
     "1 godzinę" : {
       "localizations" : {
         "de" : {
@@ -7956,9 +7950,7 @@
         }
       }
     },
-    "Sparkle" : {
-
-    },
+    "Sparkle" : {},
     "Sparowano" : {
       "localizations" : {
         "de" : {
@@ -12190,9 +12182,7 @@
         }
       }
     },
-    "s" : {
-
-    },
+    "s" : {},
     "słaby" : {
       "localizations" : {
         "de" : {
@@ -12209,9 +12199,7 @@
         }
       }
     },
-    "t" : {
-
-    },
+    "t" : {},
     "tekst %@" : {
       "localizations" : {
         "de" : {
@@ -12260,9 +12248,7 @@
         }
       }
     },
-    "v" : {
-
-    },
+    "v" : {},
     "w tym miesiącu" : {
       "localizations" : {
         "de" : {
@@ -12648,9 +12634,7 @@
         }
       }
     },
-    "—" : {
-
-    },
+    "—" : {},
     "„%@” obciąża procesor" : {
       "localizations" : {
         "de" : {
@@ -12701,6 +12685,118 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "🔥 %@"
+          }
+        }
+      }
+    },
+    "Ukryj" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ausblenden"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Hide"
+          }
+        }
+      }
+    },
+    "Pokaż" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Anzeigen"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Show"
+          }
+        }
+      }
+    },
+    "Lista komputerów" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Computerliste"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Computer list"
+          }
+        }
+      }
+    },
+    "Nieaktywne komputery: %lld" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Inaktive Computer: %lld"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Inactive computers: %lld"
+          }
+        }
+      }
+    },
+    "Żaden inny komputer nie jest teraz aktywny." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Derzeit ist kein anderer Computer aktiv."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No other computer is active right now."
+          }
+        }
+      }
+    },
+    "Ukrywaj nieaktywne komputery" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Inaktive Computer ausblenden"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Hide inactive computers"
+          }
+        }
+      }
+    },
+    "Na liście zostają tylko komputery, które teraz odpowiadają. Pozostałe pokażesz przyciskiem na dole panelu. Aktywne są zawsze na górze, a nieaktywne w kolejności od ostatnio widzianego." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Die Liste enthält nur Computer, die gerade antworten. Die übrigen zeigt eine Taste unten im Fenster. Aktive Computer stehen immer oben, danach folgen die inaktiven, der zuletzt gesehene zuerst."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The list keeps only the computers that answer right now. A button at the bottom of the panel shows the others. Active computers are always at the top, inactive ones follow, the most recently seen first."
           }
         }
       }

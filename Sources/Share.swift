@@ -189,6 +189,13 @@ final class ShareCenter {
         }
         nearby = result
     }
+    /// For Settings: computers on the network first, then by name.
+    var pairedByActivity: [SharePeer] {
+        paired.sorted { a, b in
+            let (x, y) = (isOnline(a.id), isOnline(b.id))
+            return x != y ? x : a.name.localizedStandardCompare(b.name) == .orderedAscending
+        }
+    }
     var onlinePeers: [SharePeer] {
         let last = UserDefaults.standard.string(forKey: Self.lastPeerKey)
         return paired.filter { isOnline($0.id) }.sorted { a, b in

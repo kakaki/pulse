@@ -90,7 +90,7 @@ struct DropdownHeader: View {
                 Text(module.title).font(.system(size: 14, weight: .bold))
                 Group {
                     if module == .macs {
-                        Text("Komputerów w sieci: \(RemoteMacs.shared.peers.count)")
+                        Text("Komputerów w sieci: \(RemoteMacs.shared.peers.filter { !$0.isStale }.count)")
                     } else {
                         Text("\(m.chipName) · \(Fmt.memory(m.memTotal)) RAM")
                     }
