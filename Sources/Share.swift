@@ -74,6 +74,9 @@ final class ShareCenter {
 
     @ObservationIgnored private var listener: NWListener?
     @ObservationIgnored private var browser: NWBrowser?
+    /// Failed ones never recover by themselves; `revive()` starts new ones.
+    @ObservationIgnored private var browserRetry = BrowserRetry()
+    @ObservationIgnored private var listenerRetry = BrowserRetry()
     @ObservationIgnored private var clipTimer: Timer?
     @ObservationIgnored private var lastChangeCount = NSPasteboard.general.changeCount
     @ObservationIgnored private var lastChange: Date?
@@ -93,12 +96,13 @@ final class ShareCenter {
             if browser == nil { startBrowser() }
             if clipTimer == nil {
                 clipTimer = Timer.scheduledTimer(withTimeInterval: 1, repeats: true) { _ in
-                    MainActor.assumeIsolated { ShareCenter.shared.trackClipboard() }
+                    MainActor.assumeIsolated { ShareCenter.shared.trackClipboard(); ShareCenter.shared.revive() }
                 }
             }
         } else {
             listener?.cancel(); listener = nil
             browser?.cancel(); browser = nil
+            browserRetry = BrowserRetry(); listenerRetry = BrowserRetry()
             clipTimer?.invalidate(); clipTimer = nil
             nearby = [:]; advertised = [:]
             // Nothing keeps going once the option is off: open sessions and open questions end here.
@@ -106,6 +110,13 @@ final class ShareCenter {
             SharePrompt.dismissAll()
         }
         ShareHotkey.shared.update(Self.isOn && Self.hotkeyOn)
+    }
+
+    private func revive() {
+        guard Self.isOn else { return }
+        let now = Date()
+        if listener == nil && listenerRetry.isDue(now) { startListener() }
+        if browser == nil && browserRetry.isDue(now) { startBrowser() }
     }
 
     private func trackClipboard() {
@@ -128,11 +139,23 @@ final class ShareCenter {
                 guard ShareRegistry.shared.admit(conn, incoming: true) else { connection.cancel(); return }
                 Task.detached { await ShareServer.handle(conn) }
             }
-            l.stateUpdateHandler = { state in
+            l.stateUpdateHandler = { [weak l] state in
+                if case .ready = state {
+                    DispatchQueue.main.async {
+                        MainActor.assumeIsolated {
+                            let c = ShareCenter.shared
+                            guard let l, c.listener === l else { return }
+                            c.listenerError = nil
+                            c.listenerRetry.succeeded()
+                        }
+                    }
+                }
                 if case .failed(let error) = state {
                     DispatchQueue.main.async {
                         MainActor.assumeIsolated {
                             let c = ShareCenter.shared
+                            guard let l, c.listener === l else { return }
+                            c.listenerRetry.failed()
                             c.listenerError = RemoteMacs.isLocalNetworkDenial(error)
                                 ? String(localized: "macOS nie pozwala Pulse korzystać z sieci lokalnej. Włącz Pulse w Ustawieniach systemowych → Prywatność i ochrona → Sieć lokalna.")
                                 : error.localizedDescription
@@ -141,18 +164,18 @@ final class ShareCenter {
                     }
                 }
             }
-            l.start(queue: queue)
             listener = l
-            listenerError = nil
+            l.start(queue: queue)
         } catch {
             listenerError = error.localizedDescription
+            listenerRetry.failed()
         }
     }
 
     private func startBrowser() {
         let b = NWBrowser(for: .bonjourWithTXTRecord(type: Self.serviceType, domain: nil), using: .tcp)
         let ownID = RemoteMacs.installID
-        b.browseResultsChangedHandler = { results, _ in
+        b.browseResultsChangedHandler = { [weak b] results, _ in
             var found: [String: [Nearby]] = [:]
             for result in results {
                 guard case .service(let name, _, _, _) = result.endpoint,
@@ -160,10 +183,31 @@ final class ShareCenter {
                       txt["v"] == nil || txt["v"] == "1" else { continue }
                 found[id, default: []].append(Nearby(id: id, name: name, endpoint: result.endpoint, fingerprint: txt["pk"]?.lowercased()))
             }
-            DispatchQueue.main.async { MainActor.assumeIsolated { ShareCenter.shared.advertised = found; ShareCenter.shared.refreshNearby() } }
+            DispatchQueue.main.async {
+                MainActor.assumeIsolated {
+                    let c = ShareCenter.shared
+                    guard let b, c.browser === b else { return }
+                    if !results.isEmpty { c.browserRetry.succeeded() }
+                    c.advertised = found
+                    c.refreshNearby()
+                }
+            }
         }
-        b.start(queue: queue)
+        b.stateUpdateHandler = { [weak b] state in
+            guard case .failed(let error) = state else { return }
+            shareLog.info("browser failed: \(String(describing: error), privacy: .public)")
+            DispatchQueue.main.async {
+                MainActor.assumeIsolated {
+                    let c = ShareCenter.shared
+                    guard let b, c.browser === b else { return }
+                    b.cancel()
+                    c.browser = nil
+                    c.browserRetry.failed()
+                }
+            }
+        }
         browser = b
+        b.start(queue: queue)
     }
 
     // MARK: - Paired computers

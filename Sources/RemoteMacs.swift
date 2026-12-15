@@ -83,6 +83,19 @@ extension RemoteReport {
     }
 }
 
+/// When to start a failed Bonjour browser or listener again: after 5 s, then 10, 20 and every 30 s.
+struct BrowserRetry {
+    private var next: Date?
+    private var delay: TimeInterval = 5
+    var isPending: Bool { next != nil }
+    func isDue(_ now: Date) -> Bool { next.map { now >= $0 } ?? true }
+    mutating func failed() {
+        next = Date().addingTimeInterval(delay)
+        delay = min(delay * 2, 30)
+    }
+    mutating func succeeded() { self = BrowserRetry() }
+}
+
 /// Shares this Mac's readings over Bonjour and collects the readings of other Macs running Pulse.
 @MainActor
 @Observable
@@ -148,6 +161,11 @@ final class RemoteMacs {
     @ObservationIgnored private var listener: NWListener?
     @ObservationIgnored private var advertisedName = ""
     @ObservationIgnored private var browser: NWBrowser?
+    /// A browser that failed (macOS refuses Bonjour now and then while the Mac sleeps) never recovers: a new one starts after this.
+    @ObservationIgnored private var browserRetry = BrowserRetry()
+    /// Until a restarted browser has had time to find everyone, computers missing from its results are kept.
+    @ObservationIgnored private var settlesAt = Date.distantPast
+    @ObservationIgnored private var unsettled: [String: NWEndpoint]?
     /// Found services: key (the peer's id, or its service name) → endpoint.
     @ObservationIgnored private var endpoints: [String: NWEndpoint] = [:]
     @ObservationIgnored private var inFlight: Set<String> = []
@@ -293,9 +311,10 @@ final class RemoteMacs {
         let overview = defaults.object(forKey: Module.overview.enabledKey) == nil ? Module.overview.defaultEnabled : defaults.bool(forKey: Module.overview.enabledKey)
         let browse = shown || (overview && OverviewItem.macs.isOn) || panelWatchers > 0
             || (overviewWatchers > 0 && OverviewItem.macs.showsTile)
-        if browse && browser == nil { startBrowser() }
-        if !browse && browser != nil { stopBrowser() }
         let now = Date()
+        if browse && browser == nil && browserRetry.isDue(now) { startBrowser() }
+        if !browse && (browser != nil || browserRetry.isPending) { stopBrowser() }
+        if let found = unsettled, now >= settlesAt { update(endpoints: found) }
         var silenced = false
         for i in peers.indices where !peers[i].isStale && now.timeIntervalSince(lastSeen[peers[i].id] ?? .distantPast) > 20 {
             peers[i].isStale = true
@@ -434,7 +453,7 @@ final class RemoteMacs {
     private func startBrowser() {
         let b = NWBrowser(for: .bonjourWithTXTRecord(type: Self.serviceType, domain: nil), using: .tcp)
         let ownID = Self.installID, ownName = Self.sharedName
-        b.browseResultsChangedHandler = { results, _ in
+        b.browseResultsChangedHandler = { [weak b] results, _ in
             var found: [String: NWEndpoint] = [:]
             for result in results {
                 guard case .service(let name, _, _, _) = result.endpoint else { continue }
@@ -445,38 +464,79 @@ final class RemoteMacs {
                 found[id ?? name] = result.endpoint
             }
             DispatchQueue.main.async {
-                MainActor.assumeIsolated { RemoteMacs.shared.update(endpoints: found) }
-            }
-        }
-        b.stateUpdateHandler = { state in
-            let message: String?, denied: Bool
-            switch state {
-            case .failed(let error), .waiting(let error):
-                message = error.localizedDescription; denied = RemoteMacs.isLocalNetworkDenial(error)
-            default:
-                message = nil; denied = false
-            }
-            DispatchQueue.main.async {
                 MainActor.assumeIsolated {
-                    RemoteMacs.shared.browserError = message
-                    RemoteMacs.shared.localNetworkDenied = denied
+                    let remote = RemoteMacs.shared
+                    guard let b, remote.browser === b else { return }
+                    if !results.isEmpty {
+                        remote.browserRetry.succeeded()
+                        remote.setBrowserError(nil)
+                    }
+                    remote.update(endpoints: found)
                 }
             }
         }
-        b.start(queue: queue)
+        b.stateUpdateHandler = { [weak b] state in
+            let failure: NWError?, failed: Bool
+            switch state {
+            case .failed(let error): failure = error; failed = true
+            case .waiting(let error): failure = error; failed = false
+            case .ready:
+                // The message goes away with the first results or after 3 s of peace, so it doesn't blink between attempts.
+                DispatchQueue.main.asyncAfter(deadline: .now() + 3) {
+                    MainActor.assumeIsolated {
+                        let remote = RemoteMacs.shared
+                        guard let b, remote.browser === b, case .ready = b.state else { return }
+                        remote.browserRetry.succeeded()
+                        remote.setBrowserError(nil)
+                    }
+                }
+                return
+            default: return
+            }
+            DispatchQueue.main.async {
+                MainActor.assumeIsolated {
+                    let remote = RemoteMacs.shared
+                    guard let b, remote.browser === b else { return }
+                    remote.setBrowserError(failure)
+                    if failed {
+                        b.cancel()
+                        remote.unsettled = nil
+                        remote.browser = nil   // the known computers stay and are still polled
+                        remote.browserRetry.failed()
+                    }
+                }
+            }
+        }
+        settlesAt = endpoints.isEmpty ? .distantPast : Date().addingTimeInterval(10)
+        unsettled = endpoints.isEmpty ? nil : [:]
         browser = b
+        b.start(queue: queue)
+    }
+
+    private func setBrowserError(_ error: NWError?) {
+        browserError = error?.localizedDescription
+        localNetworkDenied = error.map(Self.isLocalNetworkDenial) ?? false
     }
 
     private func stopBrowser() {
         browser?.cancel()
         browser = nil
+        browserRetry = BrowserRetry()
+        unsettled = nil
+        setBrowserError(nil)
         endpoints = [:]
         peers = []
     }
 
     private func update(endpoints found: [String: NWEndpoint]) {
-        endpoints = found
-        peers.removeAll { found[$0.id] == nil }
+        if Date() < settlesAt {
+            unsettled = found
+            endpoints.merge(found) { $1 }
+        } else {
+            unsettled = nil
+            endpoints = found
+            peers.removeAll { found[$0.id] == nil }
+        }
         lastPoll = .distantPast
     }
 

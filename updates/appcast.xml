@@ -3,6 +3,14 @@
     <channel>
         <title>Pulse</title>
         <item>
+            <title>1.17.6</title>
+            <pubDate>Tue, 15 Dec 2026 18:21:54 +0100</pubDate>
+            <sparkle:version>40</sparkle:version>
+            <sparkle:shortVersionString>1.17.6</sparkle:shortVersionString>
+            <sparkle:minimumSystemVersion>15.0</sparkle:minimumSystemVersion>
+            <enclosure url="https://raw.githubusercontent.com/kakaki/pulse/main/updates/Pulse-1.17.6.dmg" length="8044415" type="application/octet-stream" sparkle:edSignature="ocksPhtOqL7qRX8imYOC7gJf5ET5K0F1YsRrUCLC9WVUSJWLFx4DmAUgc6uA/LWruUQF7w0Jn5zlsiC62pU7DA=="/>
+        </item>
+        <item>
             <title>1.17.5</title>
             <pubDate>Sun, 13 Dec 2026 19:14:18 +0100</pubDate>
             <sparkle:version>39</sparkle:version>
@@ -17,14 +25,6 @@
             <sparkle:shortVersionString>1.17.4</sparkle:shortVersionString>
             <sparkle:minimumSystemVersion>15.0</sparkle:minimumSystemVersion>
             <enclosure url="https://raw.githubusercontent.com/kakaki/pulse/main/updates/Pulse-1.17.4.dmg" length="8018860" type="application/octet-stream" sparkle:edSignature="aq1qrbfVKd1zJDD/VZ4aghosL+v3sOJ3+melun7kS5Olx4BfXxBfiiN6ZIc+uELu+EmyKBO1eEFE2csdKoS0Dw=="/>
-        </item>
-        <item>
-            <title>1.17.3</title>
-            <pubDate>Thu, 26 Nov 2026 23:27:54 +0100</pubDate>
-            <sparkle:version>37</sparkle:version>
-            <sparkle:shortVersionString>1.17.3</sparkle:shortVersionString>
-            <sparkle:minimumSystemVersion>15.0</sparkle:minimumSystemVersion>
-            <enclosure url="https://raw.githubusercontent.com/kakaki/pulse/main/updates/Pulse-1.17.3.dmg" length="8041128" type="application/octet-stream" sparkle:edSignature="Q10kvbw9Qifsmji0su/1I0lT8W2EjUz3Jr5iT6J5rKJcZi6u5bdLILeJ3iHJ3nOVSioMxaV6/bZddWuxkYX5Bw=="/>
         </item>
         <item>
             <title>1.6.1</title>
